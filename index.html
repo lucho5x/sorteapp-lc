@@ -4,6 +4,63 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SorteApp LC — Extractor de Usuarios</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SorteApp LC">
+    <meta name="application-name" content="SorteApp LC">
+    <meta name="theme-color" content="#0f172a">
+    <link id="favicon-link" rel="icon" type="image/png">
+    <link id="apple-icon-180" rel="apple-touch-icon" sizes="180x180">
+    <link id="manifest-link" rel="manifest">
+    <script>
+        (function () {
+            const copaSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="sorteoLogoGrad" x1="10%" y1="10%" x2="90%" y2="90%"><stop offset="0%" stop-color="#fde047"/><stop offset="50%" stop-color="#f97316"/><stop offset="100%" stop-color="#ec4899"/></linearGradient></defs><rect width="120" height="120" rx="28" fill="#0f172a"/><circle cx="60" cy="60" r="46" fill="url(#sorteoLogoGrad)" opacity="0.22"/><path d="M36 28 H84 V50 C84 65 73 76 60 80 C47 76 36 65 36 50 Z" fill="url(#sorteoLogoGrad)"/><path d="M36 36 H25 C25 50 31 57 39 59" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round"/><path d="M84 36 H95 C95 50 89 57 81 59" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round"/><path d="M60 80 V94 M44 96 H76" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/><polygon points="60,37 64,46 74,47 67,54 69,64 60,59 51,64 53,54 46,47 56,46" fill="#0f172a"/></svg>`;
+
+            function svgToPngDataUrl(size) {
+                return new Promise((resolve) => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+                    const img = new Image();
+                    img.onload = () => {
+                        ctx.drawImage(img, 0, 0, size, size);
+                        resolve(canvas.toDataURL('image/png'));
+                    };
+                    img.onerror = () => resolve('');
+                    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(copaSvg);
+                });
+            }
+
+            Promise.all([svgToPngDataUrl(180), svgToPngDataUrl(512)]).then(([png180, png512]) => {
+                const iconMain = png512 || png180;
+                if (!iconMain) return;
+
+                const fav = document.getElementById('favicon-link');
+                const apple = document.getElementById('apple-icon-180');
+                const manifestLink = document.getElementById('manifest-link');
+                if (fav) fav.href = iconMain;
+                if (apple) apple.href = png180 || iconMain;
+
+                const manifest = {
+                    name: 'SorteApp LC',
+                    short_name: 'SorteApp LC',
+                    start_url: './',
+                    scope: './',
+                    display: 'standalone',
+                    background_color: '#0f172a',
+                    theme_color: '#0f172a',
+                    icons: [
+                        { src: png180 || iconMain, sizes: '180x180', type: 'image/png', purpose: 'any' },
+                        { src: iconMain, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                };
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+            });
+        })();
+    </script>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Fredoka (divertida) e Inter -->
@@ -425,9 +482,6 @@
         let indicesReemplazando = new Set(); // Controla animaciones simultáneas por tarjeta
         let bienvenidaCerrada = false;
 
-        /**
-         * Cierra la pantalla de bienvenida de forma definitiva para no tapar los ganadores.
-         */
         function cerrarBienvenida() {
             bienvenidaCerrada = true;
 
@@ -440,7 +494,6 @@
             overlay.style.setProperty('pointer-events', 'none', 'important');
             overlay.style.setProperty('z-index', '-9999', 'important');
 
-            // Remover del DOM tras la transición para evitar que reaparezca o intercepte clics
             setTimeout(() => {
                 if (overlay && overlay.parentNode) {
                     overlay.remove();
@@ -448,9 +501,6 @@
             }, 200);
         }
 
-        /**
-         * Extrae usuarios desde el cuadro de texto, limpia comentarios y los agrega a la lista.
-         */
         function extraerUsuarios() {
             const rawEl = document.getElementById('raw-text');
             if (!rawEl) return;
@@ -469,10 +519,8 @@
                     limpia = limpia.split(':')[0].trim();
                 }
 
-                // Quita viñetas o símbolos de lista iniciales para extraer limpio el usuario
                 limpia = limpia.replace(/^[•●▪◦\-*]+\s*/, '').trim();
 
-                // Toma el primer token no vacío y limpia puntuación sobrante alrededor
                 const token = limpia.split(/\s+/)[0]?.replace(/^[,;]+|[,;]+$/g, '') || '';
                 if (!token) continue;
 
@@ -500,49 +548,6 @@
             mostrarToast(`Se agregaron ${agregados} usuario${agregados === 1 ? '' : 's'} y se limpió el texto.`, 'success');
         }
 
-        /**
-         * Agrega un único usuario desde el campo rápido y limpia ese input.
-         */
-        function agregarUsuarioIndividual() {
-            const input = document.getElementById('single-user-input');
-            if (!input) return;
-
-            let limpia = input.value.trim();
-            if (!limpia) {
-                mostrarToast('Escribe un usuario para agregar.', 'error');
-                return;
-            }
-
-            if (limpia.includes(':')) {
-                limpia = limpia.split(':')[0].trim();
-            }
-            limpia = limpia.replace(/^[•●▪◦\-*]+\s*/, '').trim();
-
-            const token = limpia.split(/\s+/)[0]?.replace(/^[,;]+|[,;]+$/g, '') || '';
-            if (!token) {
-                mostrarToast('Usuario no válido.', 'error');
-                return;
-            }
-
-            const usuario = token.startsWith('@') ? token : `@${token}`;
-            const quitarDuplicados = document.getElementById('remove-duplicates')?.checked ?? true;
-
-            if (quitarDuplicados && participantes.some(u => u.toLowerCase() === usuario.toLowerCase())) {
-                input.value = '';
-                mostrarToast(`${usuario} ya está en la lista.`, 'info');
-                return;
-            }
-
-            participantes.push(usuario);
-            input.value = '';
-            input.focus();
-            renderizarParticipantes();
-            mostrarToast(`Se agregó ${usuario}.`, 'success');
-        }
-
-        /**
-         * Renderiza la lista visual de participantes y actualiza el contador.
-         */
         function renderizarParticipantes() {
             const countEl = document.getElementById('participant-count');
             const emptyEl = document.getElementById('empty-state');
@@ -571,27 +576,18 @@
             `).join('');
         }
 
-        /**
-         * Elimina un participante puntual de la lista.
-         */
         function eliminarParticipante(index) {
             if (index < 0 || index >= participantes.length) return;
             participantes.splice(index, 1);
             renderizarParticipantes();
         }
 
-        /**
-         * Vacía toda la lista de participantes.
-         */
         function vaciarParticipantes() {
             participantes = [];
             renderizarParticipantes();
             mostrarToast('Lista de participantes vaciada.', 'info');
         }
 
-        /**
-         * Ajusta la cantidad de ganadores respetando el rango permitido.
-         */
         function ajustarGanadores(delta) {
             const input = document.getElementById('winner-count');
             if (!input) return;
@@ -603,9 +599,6 @@
             input.value = String(siguiente);
         }
 
-        /**
-         * Copia texto al portapapeles con fallback compatible con iframes.
-         */
         function copiarAlPortapapeles(texto, mensajeExito) {
             try {
                 const textarea = document.createElement('textarea');
@@ -623,9 +616,6 @@
             }
         }
 
-        /**
-         * Muestra una notificación temporal en la esquina inferior derecha.
-         */
         function mostrarToast(mensaje, tipo = 'info') {
             const container = document.getElementById('toast-container');
             if (!container) return;
@@ -647,9 +637,6 @@
             }, 2600);
         }
 
-        /**
-         * Reinicia por completo el sorteo (ganadores, exclusiones, animación y cuadro de texto).
-         */
         function reiniciarSorteoCompleto() {
             if (estaSorteando) return;
 
@@ -671,9 +658,6 @@
             mostrarToast('Sorteo reiniciado por completo.', 'info');
         }
 
-        /**
-         * Copia la lista actual de participantes.
-         */
         function copiarListaUsuarios() {
             if (participantes.length === 0) {
                 mostrarToast('No hay usuarios para copiar.', 'error');
@@ -682,21 +666,6 @@
             copiarAlPortapapeles(participantes.join('\n'), 'Lista de usuarios copiada.');
         }
 
-        /**
-         * Copia la lista de ganadores actuales.
-         */
-        function copiarGanadores() {
-            if (ganadoresActuales.length === 0) {
-                mostrarToast('Aún no hay ganadores para copiar.', 'error');
-                return;
-            }
-            const texto = ganadoresActuales.map((g, i) => `${i + 1}. ${g}`).join('\n');
-            copiarAlPortapapeles(texto, 'Lista de ganadores copiada.');
-        }
-
-        /**
-         * Inicia la animación de sorteo y selecciona ganadores únicos.
-         */
         function iniciarSorteo() {
             if (estaSorteando) return;
             cerrarBienvenida();
@@ -729,7 +698,6 @@
             animBox.classList.remove('hidden');
             animBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-            // Animación rápida de nombres
             let ticks = 0;
             const totalTicks = 22;
             const intervalo = setInterval(() => {
@@ -744,14 +712,10 @@
             }, 65);
         }
 
-        /**
-         * Selecciona los ganadores definitivos, lanza confeti y renderiza sus tarjetas.
-         */
         function finalizarSorteo(cantidad, noRepetir) {
             const animBox = document.getElementById('drawing-animation-box');
             animBox.classList.add('hidden');
 
-            // Al iniciar un sorteo nuevo se limpian las exclusiones previas
             ganadoresActuales = [];
             estadosGanadores = [];
             usuariosExcluidos = [];
@@ -760,7 +724,6 @@
             indicesReemplazando.clear();
 
             if (noRepetir) {
-                // Mezcla aleatoria Fisher-Yates para garantizar 0 repeticiones
                 const pool = [...participantes];
                 for (let i = pool.length - 1; i > 0; i--) {
                     const j = Math.floor(Math.random() * (i + 1));
@@ -786,9 +749,6 @@
             estaSorteando = false;
         }
 
-        /**
-         * Renderiza las tarjetas numeradas de ganadores con control para confirmar o marcar para reemplazo.
-         */
         function renderizarGanadores() {
             const section = document.getElementById('winners-section');
             const grid = document.getElementById('winners-grid');
@@ -847,21 +807,12 @@
             section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
-        /**
-         * Marca o desmarca a un ganador para ser reemplazado en el próximo reinicio del sorteo.
-         */
         function toggleEstadoGanador(index) {
             if (estaSorteando) return;
             estadosGanadores[index] = estadosGanadores[index] === 'reemplazar' ? 'confirmado' : 'reemplazar';
             renderizarGanadores();
         }
 
-        /**
-         * Reinicia el sorteo haciendo la animación completa:
-         * - Excluye definitivamente a quienes fueron marcados para reemplazo.
-         * - Mantiene intactos en sus puestos a los ganadores confirmados.
-         * - Elige nuevos ganadores solo para las plazas que quedaron libres.
-         */
         function reiniciarSorteoConConfirmados() {
             if (estaSorteando) return;
 
@@ -874,19 +825,8 @@
                 return;
             }
 
-            // Los confirmados se mantienen; los salientes pasan a excluidos
             const confirmadosSet = new Set();
             const nuevosExcluidosTemp = new Set(excluidosSet);
-
-        // Cierra la bienvenida apenas carga y asegura que nunca bloquee los ganadores
-        window.addEventListener('DOMContentLoaded', () => {
-            configurarListaConPuntitos();
-            setTimeout(() => {
-                cerrarBienvenida();
-                const overlay = document.getElementById('welcome-overlay');
-                if (overlay) overlay.remove();
-            }, 1200);
-        });
 
             const disponibles = participantes.filter(u => {
                 const clave = u.toLowerCase();
@@ -898,7 +838,6 @@
                 return;
             }
 
-            // Registrar definitivamente a los salientes en excluidos
             indicesAReemplazar.forEach(idx => {
                 const saliente = ganadoresActuales[idx];
                 const clave = saliente.toLowerCase();
@@ -933,7 +872,6 @@
                     clearInterval(intervalo);
                     animBox.classList.add('hidden');
 
-                    // Mezclar disponibles con Fisher-Yates
                     const pool = [...disponibles];
                     for (let i = pool.length - 1; i > 0; i--) {
                         const j = Math.floor(Math.random() * (i + 1));
@@ -955,94 +893,16 @@
             }, 65);
         }
 
-        /**
-         * Reemplaza únicamente el ganador seleccionado:
-         * - Añade al ganador reemplazado a la lista de excluidos.
-         * - Mantiene intactos a todos los demás ganadores en sus puestos.
-         * - Anima brevemente solo esa tarjeta y elige un nuevo usuario disponible.
-         */
-        function reemplazarGanador(index) {
-            if (estaSorteando || indicesReemplazando.has(index)) return;
+        function toggleExcluidos() {
+            const wrapper = document.getElementById('excluded-list-wrapper');
+            const chevron = document.getElementById('excluded-chevron');
+            if (!wrapper || !chevron) return;
 
-            const ganadorSaliente = ganadoresActuales[index];
-            const ganadoresActivosSet = new Set(ganadoresActuales.map(u => u.toLowerCase()));
-
-            // Candidatos válidos: no deben ser ningún ganador actual ni estar en excluidos
-            const disponibles = participantes.filter(u => {
-                const clave = u.toLowerCase();
-                return !excluidosSet.has(clave) && !ganadoresActivosSet.has(clave);
-            });
-
-            if (disponibles.length === 0) {
-                mostrarToast('Ya no quedan otros usuarios disponibles sin repetir ni excluidos.', 'error');
-                return;
-            }
-
-            // Registrar al saliente como excluido para futuros reemplazos
-            const claveSaliente = ganadorSaliente.toLowerCase();
-            if (!excluidosSet.has(claveSaliente)) {
-                excluidosSet.add(claveSaliente);
-                usuariosExcluidos.push(ganadorSaliente);
-                renderizarExcluidos();
-            }
-
-            // Bloquear solo la tarjeta afectada durante la animación
-            indicesReemplazando.add(index);
-            const cardEl = document.getElementById(`winner-card-${index}`);
-            const nameEl = document.getElementById(`winner-name-${index}`);
-            const badgeEl = document.getElementById(`winner-badge-${index}`);
-            const btnEl = document.getElementById(`winner-btn-${index}`);
-
-            if (cardEl) cardEl.classList.add('ring-2', 'ring-indigo-200', 'bg-indigo-50/40');
-            if (badgeEl) {
-                badgeEl.className = 'text-[11px] font-semibold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full animate-pulse-fast';
-                badgeEl.textContent = 'Buscando suplente...';
-            }
-            if (btnEl) {
-                btnEl.disabled = true;
-                btnEl.classList.add('opacity-60', 'cursor-not-allowed');
-            }
-
-            let ticks = 0;
-            const totalTicks = 14;
-            const intervalo = setInterval(() => {
-                const preview = disponibles[Math.floor(Math.random() * disponibles.length)];
-                if (nameEl) nameEl.textContent = preview;
-                ticks++;
-
-                if (ticks >= totalTicks) {
-                    clearInterval(intervalo);
-
-                    const nuevoGanador = disponibles[Math.floor(Math.random() * disponibles.length)];
-                    ganadoresActuales[index] = nuevoGanador;
-
-                    if (nameEl) {
-                        nameEl.textContent = nuevoGanador;
-                        nameEl.classList.add('scale-105', 'text-indigo-700');
-                        setTimeout(() => {
-                            nameEl.classList.remove('scale-105', 'text-indigo-700');
-                        }, 300);
-                    }
-                    if (cardEl) cardEl.classList.remove('ring-2', 'ring-indigo-200', 'bg-indigo-50/40');
-                    if (badgeEl) {
-                        badgeEl.className = 'text-[11px] font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full';
-                        badgeEl.textContent = 'Suplente';
-                    }
-                    if (btnEl) {
-                        btnEl.disabled = false;
-                        btnEl.classList.remove('opacity-60', 'cursor-not-allowed');
-                    }
-
-                    indicesReemplazando.delete(index);
-                    lanzarConfeti();
-                    mostrarToast(`Ganador #${index + 1} reemplazado por ${nuevoGanador}.`, 'success');
-                }
-            }, 60);
+            excluidosExpandido = !excluidosExpandido;
+            wrapper.classList.toggle('hidden', !excluidosExpandido);
+            chevron.classList.toggle('rotate-180', excluidosExpandido);
         }
 
-        /**
-         * Efecto de confeti por toda la pantalla al mostrar ganadores.
-         */
         function lanzarConfeti() {
             if (typeof confetti === 'function') {
                 const colores = ['#ff2a85', '#ff7a00', '#ffd000', '#00d68f', '#00b8ff', '#6d28d9', '#f43f5e'];
@@ -1085,9 +945,6 @@
             }
         }
 
-        /**
-         * Renderiza la sección y los chips de usuarios excluidos (reemplazados).
-         */
         function renderizarExcluidos() {
             const container = document.getElementById('excluded-container');
             const countBadge = document.getElementById('excluded-count');
@@ -1118,9 +975,6 @@
             }
         }
 
-        /**
-         * Limpia únicamente la lista de usuarios excluidos para que puedan volver a participar en suplencias.
-         */
         function reiniciarExclusiones() {
             usuariosExcluidos = [];
             excluidosSet.clear();
@@ -1129,38 +983,17 @@
             mostrarToast('Exclusiones reiniciadas.', 'info');
         }
 
-        /**
-         * Escapa caracteres HTML básicos para evitar problemas de renderizado.
-         */
         function escapeHtml(str) {
             const div = document.createElement('div');
             div.textContent = str;
             return div.innerHTML;
         }
 
-        /**
-         * Carga un logo personalizado guardado en localStorage si existe.
-         */
-        function aplicarLogoGuardado(dataUrl) {
-            if (!dataUrl) return;
-            ['header-logo-img', 'welcome-logo-img'].forEach(id => {
-                const img = document.getElementById(id);
-                if (img) {
-                    img.src = dataUrl;
-                    img.classList.remove('hidden');
-                }
-            });
-        }
-
-        // Cierra automáticamente la bienvenida después de 3.2 segundos
         window.addEventListener('DOMContentLoaded', () => {
             configurarListaConPuntitos();
             setTimeout(cerrarBienvenida, 1800);
         });
 
-        /**
-         * Mantiene un puntito (•) por línea al escribir/pulsar Enter y sincroniza la lista en vivo.
-         */
         function configurarListaConPuntitos() {
             const rawEl = document.getElementById('raw-text');
             if (!rawEl) return;
@@ -1199,124 +1032,9 @@
                 }
             });
 
-            let timerSincronizacion = null;
             rawEl.addEventListener('input', () => {
                 asegurarPuntitoEnLineaActual();
-                clearTimeout(timerSincronizacion);
-                timerSincronizacion = setTimeout(() => {
-                    // Solo aseguramos el puntito en vivo sin borrar el texto mientras escribes
-                }, 120);
             });
-        }
-
-        /**
-         * Actualiza la lista de participantes en vivo sin mostrar toasts molestos mientras escribes.
-         */
-        function sincronizarParticipantesSilencioso() {
-            const rawEl = document.getElementById('raw-text');
-            if (!rawEl) return;
-
-            const quitarDuplicados = document.getElementById('remove-duplicates')?.checked ?? true;
-            const lineas = rawEl.value.split(/\r?\n/);
-            const extraidos = [];
-            const vistos = new Set();
-
-            for (const linea of lineas) {
-                let limpia = linea.trim();
-                if (!limpia) continue;
-                if (limpia.includes(':')) limpia = limpia.split(':')[0].trim();
-                limpia = limpia.replace(/^[•●▪◦\-*]+\s*/, '').trim();
-                const token = limpia.split(/\s+/)[0]?.replace(/^[,;]+|[,;]+$/g, '') || '';
-                if (!token) continue;
-
-                const usuario = token.startsWith('@') ? token : `@${token}`;
-                const clave = usuario.toLowerCase();
-                if (quitarDuplicados) {
-                    if (vistos.has(clave)) continue;
-                    vistos.add(clave);
-                }
-                extraidos.push(usuario);
-            }
-
-            participantes = extraidos;
-            renderizarParticipantes();
-        }
-
-        /**
-         * Dibuja burbujas animadas estilo lámpara de lava en el canvas de bienvenida.
-         */
-        function iniciarLamparaLava() {
-            const overlay = document.getElementById('welcome-overlay');
-            const canvas = document.getElementById('lava-canvas');
-            if (!overlay || !canvas) return;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
-
-            const colores = ['#ff007f', '#ff6a00', '#ffe600', '#00f5a0', '#ff2a85', '#ff9e00'];
-            const burbujas = Array.from({ length: 8 }, (_, i) => ({
-                x: Math.random(),
-                y: Math.random(),
-                r: 95 + (i % 3) * 60,
-                vx: (Math.random() - 0.5) * 0.0018,
-                vy: (Math.random() - 0.5) * 0.0018,
-                color: colores[i % colores.length]
-            }));
-
-            function resize() {
-                canvas.width = overlay.clientWidth || window.innerWidth;
-                canvas.height = overlay.clientHeight || window.innerHeight;
-            }
-            resize();
-            window.addEventListener('resize', resize);
-
-            let frameId;
-            function animar() {
-                if (overlay.classList.contains('hidden')) {
-                    cancelAnimationFrame(frameId);
-                    return;
-                }
-
-                const w = canvas.width;
-                const h = canvas.height;
-
-                // Base cálida/multicolor directa en el canvas por si el contenedor padre aplica algún velo
-                const baseGrad = ctx.createLinearGradient(0, 0, w, h);
-                baseGrad.addColorStop(0, '#ff007f');
-                baseGrad.addColorStop(0.5, '#ff6a00');
-                baseGrad.addColorStop(1, '#ffe600');
-                ctx.globalCompositeOperation = 'source-over';
-                ctx.filter = 'none';
-                ctx.fillStyle = baseGrad;
-                ctx.fillRect(0, 0, w, h);
-
-                ctx.save();
-                ctx.filter = 'blur(44px)';
-                ctx.globalCompositeOperation = 'screen';
-
-                burbujas.forEach(b => {
-                    b.x += b.vx;
-                    b.y += b.vy;
-                    if (b.x < -0.15 || b.x > 1.15) b.vx *= -1;
-                    if (b.y < -0.15 || b.y > 1.15) b.vy *= -1;
-
-                    const grad = ctx.createRadialGradient(
-                        b.x * w, b.y * h, b.r * 0.1,
-                        b.x * w, b.y * h, b.r
-                    );
-                    grad.addColorStop(0, b.color);
-                    grad.addColorStop(1, 'transparent');
-
-                    ctx.fillStyle = grad;
-                    ctx.beginPath();
-                    ctx.arc(b.x * w, b.y * h, b.r, 0, Math.PI * 2);
-                    ctx.fill();
-                });
-
-                ctx.restore();
-                frameId = requestAnimationFrame(animar);
-            }
-
-            animar();
         }
     </script>
 </body>
