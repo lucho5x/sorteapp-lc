@@ -640,6 +640,7 @@
         function reiniciarSorteoCompleto() {
             if (estaSorteando) return;
 
+            participantes = [];
             ganadoresActuales = [];
             estadosGanadores = [];
             usuariosExcluidos = [];
@@ -654,6 +655,7 @@
             document.getElementById('winners-section').classList.add('hidden');
             document.getElementById('winners-grid').innerHTML = '';
 
+            renderizarParticipantes();
             renderizarExcluidos();
             mostrarToast('Sorteo reiniciado por completo.', 'info');
         }
